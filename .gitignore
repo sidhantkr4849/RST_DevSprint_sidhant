@@ -4,6 +4,9 @@ node_modules/
 /package-lock.json
 frontend/node_modules/
 frontend/dist/
+dist/
+build/
+.next/
 frontend/.env
 frontend/.env.*
 !frontend/.env.example
@@ -17,10 +20,18 @@ backend/.env
 backend/.env.*
 !backend/.env.example
 
+# Environment secrets in any project directory
+.env
+.env.*
+!.env.example
+
 # Local configuration and secrets
 *.user
 *.suo
 secrets.json
+*.pem
+*.p12
+*.pfx
 *.log
 *.tmp
 
