@@ -1,0 +1,23 @@
+@baseUrl = https://localhost:7138
+@token = SET_LOCALLY_AFTER_LOGIN
+
+GET {{baseUrl}}/health
+Accept: application/json
+
+### Login
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@example.test",
+  "password": "SET_LOCALLY"
+}
+
+### Current profile
+GET {{baseUrl}}/api/auth/me
+Authorization: Bearer {{token}}
+Accept: application/json
+
+### List subjects
+GET {{baseUrl}}/api/subjects?page=1&pageSize=20
+Accept: application/json
