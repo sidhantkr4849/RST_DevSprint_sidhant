@@ -1,0 +1,112 @@
+{
+  "info": {
+    "name": "ExamSphere API",
+    "description": "API requests for implemented backend endpoints. Set local credentials and IDs in the environment; no secrets are included.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "https://localhost:7138" },
+    { "key": "token", "value": "" },
+    { "key": "adminToken", "value": "" },
+    { "key": "studentToken", "value": "" },
+    { "key": "examinerToken", "value": "" },
+    { "key": "subjectId", "value": "" },
+    { "key": "questionId", "value": "" },
+    { "key": "studentId", "value": "" },
+    { "key": "examId", "value": "" },
+    { "key": "attemptId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [{
+        "name": "Health check",
+        "request": { "method": "GET", "url": "{{baseUrl}}/health" },
+        "event": [{ "listen": "test", "script": { "exec": ["pm.test('health responds', () => pm.response.to.have.status(200));"], "type": "text/javascript" } }]
+      }]
+    },
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Login (set token)",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"admin@example.test\",\n  \"password\": \"SET_LOCALLY\"\n}" }, "url": "{{baseUrl}}/api/auth/login" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('login succeeds when configured', () => pm.response.to.have.status(200));", "if (pm.response.code === 200) pm.environment.set('token', pm.response.json().accessToken);", "if (pm.response.code === 200) pm.environment.set('adminToken', pm.response.json().accessToken);"], "type": "text/javascript" } }]
+        },
+        {
+          "name": "Current profile",
+          "request": { "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] }, "method": "GET", "url": "{{baseUrl}}/api/auth/me" }
+        },
+        {
+          "name": "Student login (save student token)",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"student@example.test\",\n  \"password\": \"SET_LOCALLY\"\n}" }, "url": "{{baseUrl}}/api/auth/login" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('student login succeeds when configured', () => pm.response.to.have.status(200));", "if (pm.response.code === 200) pm.environment.set('studentToken', pm.response.json().accessToken);"], "type": "text/javascript" } }]
+        },
+        {
+          "name": "Examiner login (save examiner token)",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"examiner@example.test\",\n  \"password\": \"SET_LOCALLY\"\n}" }, "url": "{{baseUrl}}/api/auth/login" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('examiner login succeeds when configured', () => pm.response.to.have.status(200));", "if (pm.response.code === 200) pm.environment.set('examinerToken', pm.response.json().accessToken);"], "type": "text/javascript" } }]
+        }
+      ]
+    },
+    {
+      "name": "Administrator users",
+      "item": [
+        { "name": "List users", "request": { "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] }, "method": "GET", "url": "{{baseUrl}}/api/users?page=1&pageSize=20" } },
+        { "name": "Create student", "request": { "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] }, "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"displayName\": \"Student Example\",\n  \"email\": \"student@example.test\",\n  \"temporaryPassword\": \"SET_A_STRONG_PASSWORD_LOCALLY\",\n  \"role\": \"STUDENT\"\n}" }, "url": "{{baseUrl}}/api/users" }, "event": [{ "listen": "test", "script": { "exec": ["pm.test('student account created', () => pm.response.to.have.status(201));", "if (pm.response.code === 201) pm.environment.set('studentId', pm.response.json().id);"], "type": "text/javascript" } }] }
+      ]
+    },
+    {
+      "name": "Subjects",
+      "item": [
+        { "name": "Search subjects", "request": { "method": "GET", "url": "{{baseUrl}}/api/subjects?page=1&pageSize=20" } },
+        { "name": "Create subject", "request": { "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] }, "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"name\": \"Algebra\",\n  \"description\": \"Foundations\"\n}" }, "url": "{{baseUrl}}/api/subjects" }, "event": [{ "listen": "test", "script": { "exec": ["if (pm.response.code === 201) pm.environment.set('subjectId', pm.response.json().id);"], "type": "text/javascript" } }] }
+      ]
+    },
+    {
+      "name": "Question bank (staff)",
+      "item": [
+        { "name": "Search questions", "request": { "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] }, "method": "GET", "url": "{{baseUrl}}/api/questions?page=1&pageSize=20" } },
+        { "name": "Create question", "request": { "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] }, "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"subjectId\": \"{{subjectId}}\",\n  \"text\": \"Which answer is correct?\",\n  \"optionA\": \"One\",\n  \"optionB\": \"Two\",\n  \"optionC\": \"Three\",\n  \"optionD\": \"Four\",\n  \"correctOption\": 1,\n  \"difficulty\": \"Easy\",\n  \"marks\": 1\n}" }, "url": "{{baseUrl}}/api/questions" }, "event": [{ "listen": "test", "script": { "exec": ["if (pm.response.code === 201) pm.environment.set('questionId', pm.response.json().id);"], "type": "text/javascript" } }] }
+      ]
+    },
+    {
+      "name": "Examination and attempt workflow",
+      "item": [
+        {
+          "name": "Create scheduled examination (admin/examiner token)",
+          "request": { "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] }, "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"title\": \"Sample assessment\",\n  \"description\": \"Local API workflow\",\n  \"instructions\": \"Choose one option per question.\",\n  \"subjectId\": \"{{subjectId}}\",\n  \"questionIds\": [\"{{questionId}}\"],\n  \"studentIds\": [\"{{studentId}}\"],\n  \"passingMarks\": 1,\n  \"startsAtUtc\": \"{{startsAtUtc}}\",\n  \"endsAtUtc\": \"{{endsAtUtc}}\",\n  \"durationMinutes\": 30\n}" }, "url": "{{baseUrl}}/api/examinations" },
+          "event": [{ "listen": "prerequest", "script": { "exec": ["const now = Date.now();", "pm.environment.set('startsAtUtc', new Date(now - 60000).toISOString());", "pm.environment.set('endsAtUtc', new Date(now + 3600000).toISOString());"], "type": "text/javascript" } }, { "listen": "test", "script": { "exec": ["pm.test('exam created', () => pm.response.to.have.status(201));", "if (pm.response.code === 201) pm.environment.set('examId', pm.response.json().id);"], "type": "text/javascript" } }]
+        },
+        {
+          "name": "Publish examination",
+          "request": { "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] }, "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "true" }, "url": "{{baseUrl}}/api/examinations/{{examId}}/publication" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('publish succeeds', () => pm.response.to.have.status(204));"], "type": "text/javascript" } }]
+        },
+        {
+          "name": "Student starts or resumes attempt",
+          "request": { "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{studentToken}}", "type": "string" }] }, "method": "POST", "url": "{{baseUrl}}/api/examinations/{{examId}}/attempts" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('attempt accepted', () => pm.response.to.have.status(200));", "if (pm.response.code === 200) pm.environment.set('attemptId', pm.response.json().id);", "if (pm.response.code === 200) pm.test('question answer key is hidden', () => pm.expect(pm.response.json().questions[0]).not.to.have.property('correctOption'));"], "type": "text/javascript" } }]
+        },
+        {
+          "name": "Save answer",
+          "request": { "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{studentToken}}", "type": "string" }] }, "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"selectedOption\": 1\n}" }, "url": "{{baseUrl}}/api/attempts/{{attemptId}}/answers/{{questionId}}" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('answer persisted', () => pm.response.to.have.status(204));"], "type": "text/javascript" } }]
+        },
+        {
+          "name": "Record monitoring event",
+          "request": { "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{studentToken}}", "type": "string" }] }, "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"eventType\": \"visibility_hidden\",\n  \"sequence\": 1,\n  \"metadata\": \"sample event\"\n}" }, "url": "{{baseUrl}}/api/attempts/{{attemptId}}/monitoring" }
+        },
+        {
+          "name": "Submit attempt",
+          "request": { "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{studentToken}}", "type": "string" }] }, "method": "POST", "url": "{{baseUrl}}/api/attempts/{{attemptId}}/submit" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('submission finalized', () => pm.response.to.have.status(204));"], "type": "text/javascript" } }]
+        },
+        {
+          "name": "Read own published results",
+          "request": { "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{studentToken}}", "type": "string" }] }, "method": "GET", "url": "{{baseUrl}}/api/results/me" }
+        }
+      ]
+    }
+  ]
+}

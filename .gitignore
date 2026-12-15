@@ -1,0 +1,40 @@
+# Frontend
+node_modules/
+/package.json
+/package-lock.json
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+
+# Backend
+backend/bin/
+backend/obj/
+**/bin/
+**/obj/
+backend/.env
+backend/.env.*
+!backend/.env.example
+
+# Local configuration and secrets
+*.user
+*.suo
+secrets.json
+*.log
+*.tmp
+
+# IDE / OS
+.vs/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Test outputs
+TestResults/
+coverage/
+.history/
+/.history/
+/.history/**
+/.history

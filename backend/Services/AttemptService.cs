@@ -3,6 +3,7 @@ using ExamSphere.Api.Data;
 using ExamSphere.Api.DTOs;
 using ExamSphere.Api.Models;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace ExamSphere.Api.Services;
 
@@ -35,7 +36,14 @@ public sealed class AttemptService(ExamSphereDbContext db)
         var attempt = new ExaminationAttempt { ExaminationId = exam.Id, StudentId = studentId, StartedAtUtc = now, EffectiveDeadlineUtc = deadline };
         db.ExaminationAttempts.Add(attempt);
         foreach (var item in exam.Questions) attempt.Answers.Add(new StudentAnswer { AttemptId = attempt.Id, QuestionId = item.QuestionId });
-        await db.SaveChangesAsync(ct);
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            db.Entry(attempt).State = EntityState.Detached;
+            var concurrent = await db.ExaminationAttempts.AsNoTracking().SingleOrDefaultAsync(a => a.ExaminationId == examinationId && a.StudentId == studentId, ct);
+            if (concurrent is { Status: AttemptStatus.InProgress }) return await GetAsync(concurrent.Id, studentId, ct);
+            throw new InvalidOperationException("An attempt has already been finalized.", ex);
+        }
         return await GetAsync(attempt.Id, studentId, ct);
     }
 
@@ -79,7 +87,11 @@ public sealed class AttemptService(ExamSphereDbContext db)
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
         var attempt = await db.ExaminationAttempts.Include(a => a.Examination).ThenInclude(e => e!.Questions).ThenInclude(q => q.Question).Include(a => a.Answers)
             .SingleOrDefaultAsync(a => a.Id == id, ct);
-        if (attempt is null || attempt.Status != AttemptStatus.InProgress) { await tx.RollbackAsync(ct); return; }
+        if (attempt is null || attempt.Status != AttemptStatus.InProgress)
+        {
+            if (attempt is not null) db.Entry(attempt).State = EntityState.Detached;
+            await tx.RollbackAsync(ct); return;
+        }
         var now = DateTimeOffset.UtcNow;
         if (!auto && now >= attempt.EffectiveDeadlineUtc) auto = true;
         if (now < attempt.EffectiveDeadlineUtc && auto) { await tx.RollbackAsync(ct); return; }
@@ -95,6 +107,7 @@ public sealed class AttemptService(ExamSphereDbContext db)
             await db.SaveChangesAsync(ct);
         }
         await tx.CommitAsync(ct);
+        db.Entry(attempt).State = EntityState.Detached;
     }
 
     private Task<ExaminationAttempt?> LoadAsync(Guid id, string studentId, CancellationToken ct) => db.ExaminationAttempts.Include(a => a.Answers).Include(a => a.Examination).ThenInclude(e => e!.Questions).ThenInclude(q => q.Question).SingleOrDefaultAsync(a => a.Id == id && a.StudentId == studentId, ct);
