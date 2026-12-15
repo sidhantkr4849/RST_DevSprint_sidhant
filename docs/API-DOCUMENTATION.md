@@ -4,7 +4,7 @@ Base URL for local development: `https://localhost:7138`. Swagger UI is availabl
 
 ## Authentication
 
-`POST /api/auth/login` is anonymous. Request: `{ "email": "admin@example.test", "password": "..." }`. A success response contains `accessToken`, `expiresAtUtc`, `displayName`, and `roles`. Use `Authorization: Bearer <accessToken>` for protected endpoints. Invalid or inactive accounts receive the same `401` response. Identity lockout is configured after five failed password attempts.
+`POST /api/auth/login` is anonymous. Request: `{ "email": "admin@example.test", "password": "..." }`. A success response contains `accessToken`, `expiresAtUtc`, `displayName`, and `roles`. Use `Authorization: Bearer <accessToken>` for protected endpoints. Invalid or inactive accounts receive the same `401` response. Identity lockout is configured after five failed password attempts, and the login route is rate limited to ten requests per minute per IP (`429` when exceeded). Each JWT request validates current account activation, security stamp, and current roles, which revokes sessions following deactivation, password reset, or role change.
 
 `GET /api/auth/me` requires a valid, unexpired JWT. Returns the current account profile and role names. It never returns password hashes.
 
@@ -16,6 +16,8 @@ Base URL for local development: `https://localhost:7138`. Swagger UI is availabl
 | GET | `/api/users?page=1&pageSize=20&role=STUDENT&search=` | Search and paginate user accounts | 200, 401, 403 |
 | GET | `/api/users/{id}` | Read a user without credentials | 200, 401, 403, 404 |
 | PATCH | `/api/users/{id}/active` | Set account active state; body is a JSON boolean | 204, 400 self-deactivation, 401, 403, 404 |
+| PUT | `/api/users/{id}` | Update display name, email, and role | 200, 400, 401, 403, 404, 409 |
+| POST | `/api/users/{id}/password-reset` | Set a new password using Identity's reset-token workflow | 204, 400 validation, 401, 403, 404 |
 
 Create-user body: `{ "displayName":"Student One", "email":"student@example.test", "temporaryPassword":"Strong...", "role":"STUDENT" }`. Password must satisfy the configured ASP.NET Identity rules (12+ characters, upper/lowercase, digit, symbol). Only an administrator can create accounts or grant roles.
 
@@ -37,6 +39,8 @@ Names are unique case-insensitively at the API layer. In-use subjects return `40
 | GET | `/api/questions?page=1&pageSize=20&subjectId=&difficulty=&search=` | Search question bank; page size max 100 | ADMINISTRATOR or EXAMINER |
 | GET | `/api/questions/{id}` | Get a question bank item | ADMINISTRATOR or EXAMINER |
 | POST | `/api/questions` | Create a four-option MCQ | ADMINISTRATOR or EXAMINER |
+| PUT | `/api/questions/{id}` | Update an unused question | ADMINISTRATOR or owning EXAMINER |
+| DELETE | `/api/questions/{id}` | Delete an unused question | ADMINISTRATOR or owning EXAMINER |
 
 Create body fields: `subjectId`, `text`, `optionA`, `optionB`, `optionC`, `optionD`, `correctOption` (1–4), `difficulty` (`Easy`, `Medium`, `Hard`), and positive `marks`. Options must be nonempty and distinct. Staff responses contain `correctOption`; examiners see only questions they created. Student attempt responses expose option text and saved selection without answer keys.
 
@@ -71,4 +75,4 @@ Monitoring event body: `{ "eventType":"visibility_hidden", "sequence":1, "metada
 
 ## Not implemented yet
 
-Examination editing/deletion, activity dashboard analytics, full user update/role change/password reset, question update/delete, and search totals for questions are not implemented yet. The exam and attempt paths above are operational in code but require a generated/applied PostgreSQL migration before they can be run end to end. The documented health probe is `GET /health` (anonymous, 200).
+Examination editing/deletion, activity dashboard analytics, and question search totals are not implemented yet. The exam and attempt paths above are operational in code but require a generated/applied PostgreSQL migration before they can be run end to end. The documented health probe is `GET /health` (anonymous, 200).

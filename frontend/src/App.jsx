@@ -47,10 +47,11 @@ export default function App() {
 
   useEffect(() => {
     if (!activeAttempt) { setRemaining(null); return; }
-    const offset = new Date(activeAttempt.serverTimeUtc).getTime() - Date.now();
-    const tick = () => setRemaining(Math.max(0, Math.ceil((new Date(activeAttempt.effectiveDeadlineUtc).getTime() - (Date.now() + offset)) / 1000)));
+    const initialSeconds = Math.max(0, (new Date(activeAttempt.effectiveDeadlineUtc).getTime() - new Date(activeAttempt.serverTimeUtc).getTime()) / 1000);
+    const started = performance.now();
+    const tick = () => setRemaining(Math.max(0, Math.ceil(initialSeconds - (performance.now() - started) / 1000)));
     tick(); const timer = window.setInterval(tick, 1000); return () => window.clearInterval(timer);
-  }, [activeAttempt]);
+  }, [activeAttempt?.id, activeAttempt?.effectiveDeadlineUtc, activeAttempt?.serverTimeUtc]);
 
   useEffect(() => {
     if (remaining === 0 && activeAttempt?.status === 'InProgress') refreshAttempt();

@@ -16,7 +16,7 @@ public sealed class TokenService(IConfiguration configuration) : ITokenService
     public (string Token, DateTimeOffset ExpiresAtUtc) Create(ApplicationUser user, IEnumerable<string> roles)
     {
         var expires = DateTimeOffset.UtcNow.AddMinutes(int.TryParse(configuration["Jwt:LifetimeMinutes"], out var m) ? Math.Clamp(m, 5, 120) : 30);
-        var claims = new List<Claim> { new(JwtRegisteredClaimNames.Sub, user.Id), new(JwtRegisteredClaimNames.Email, user.Email!), new(ClaimTypes.Name, user.DisplayName) };
+        var claims = new List<Claim> { new(JwtRegisteredClaimNames.Sub, user.Id), new(JwtRegisteredClaimNames.Email, user.Email!), new(ClaimTypes.Name, user.DisplayName), new("security_stamp", user.SecurityStamp ?? string.Empty) };
         claims.AddRange(roles.Select(role => new Claim(ClaimTypes.Role, role)));
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(configuration["Jwt:SigningKey"]!));
         var token = new JwtSecurityToken(configuration["Jwt:Issuer"], configuration["Jwt:Audience"], claims,

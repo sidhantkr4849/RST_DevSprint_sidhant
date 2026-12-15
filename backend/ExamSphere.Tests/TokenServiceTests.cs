@@ -1,4 +1,5 @@
 using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 using ExamSphere.Api.Models;
 using ExamSphere.Api.Services;
 using Microsoft.Extensions.Configuration;
@@ -27,7 +28,7 @@ public sealed class TokenServiceTests
         Assert.Equal("ExamSphere.Tests", token.Issuer);
         Assert.Contains(token.Audiences, x => x == "ExamSphere.Tests.Client");
         Assert.Equal("user-1", token.Subject);
-        Assert.Contains(token.Claims, c => c.Type == "role" && c.Value == "STUDENT");
+        Assert.Contains(token.Claims, c => c.Type == ClaimTypes.Role && c.Value == "STUDENT");
         Assert.InRange(expires, DateTimeOffset.UtcNow.AddMinutes(14), DateTimeOffset.UtcNow.AddMinutes(16));
         Assert.True(token.ValidTo > DateTime.UtcNow);
     }

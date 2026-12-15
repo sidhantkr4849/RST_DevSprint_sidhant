@@ -19,7 +19,8 @@ Current request path: browser login â†’ Identity password verification/lockout â
 
 - Roles are `ADMINISTRATOR`, `EXAMINER`, and `STUDENT`, created on application startup.
 - Administrator bootstrap is opt-in through server-side environment variables and only creates an account when configured and not already present.
+- Every JWT request rechecks account activation, the Identity security stamp, and current role assignments, so deactivation, password reset, or role change revokes existing tokens immediately.
 - PostgreSQL is the only configured database provider.
 - CORS allows only the configured frontend origin.
-- EF schema migrations need to be generated and validated before a database can be initialized. On this machine `dotnet-ef` builds the project but Windows Application Control prevents loading the assembly from the OneDrive workspace.
+- The checked-in `InitialCreate` migration and model snapshot were generated with EF Core. Applying the migration to PostgreSQL remains unverified because this workspace has no local database connection configured.
 - Full examiner/admin analytics, account update/reset workflows, exam editing/deletion, and broad integration/security tests remain outstanding.

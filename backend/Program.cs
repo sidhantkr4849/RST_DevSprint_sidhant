@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using System.Threading.RateLimiting;
+using System.Security.Claims;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -47,7 +48,25 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
         ValidateIssuerSigningKey = true,
         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
         ValidateLifetime = true,
-        ClockSkew = TimeSpan.FromSeconds(30)
+        ClockSkew = TimeSpan.FromSeconds(30),
+        NameClaimType = ClaimTypes.Name,
+        RoleClaimType = ClaimTypes.Role
+    };
+    options.Events = new JwtBearerEvents
+    {
+        OnTokenValidated = async context =>
+        {
+            var id = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrWhiteSpace(id)) { context.Fail("Invalid token subject."); return; }
+            var userManager = context.HttpContext.RequestServices.GetRequiredService<UserManager<ApplicationUser>>();
+            var user = await userManager.FindByIdAsync(id);
+            var tokenStamp = context.Principal!.FindFirst("security_stamp")?.Value;
+            if (user is null || !user.IsActive || string.IsNullOrEmpty(tokenStamp) || tokenStamp != user.SecurityStamp)
+            { context.Fail("Account is inactive or the token has been revoked."); return; }
+            var actualRoles = (await userManager.GetRolesAsync(user)).ToHashSet(StringComparer.Ordinal);
+            var tokenRoles = context.Principal.FindAll(ClaimTypes.Role).Select(c => c.Value).ToHashSet(StringComparer.Ordinal);
+            if (!actualRoles.SetEquals(tokenRoles)) context.Fail("Role assignments changed; authenticate again.");
+        }
     };
 });
 builder.Services.AddAuthorization();

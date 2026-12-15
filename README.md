@@ -10,9 +10,9 @@ Online assessments need trustworthy identity, controlled access, reliable persis
 
 - .NET 10 ASP.NET Core Web API with controllers, OpenAPI/Swagger UI, JWT validation, CORS allowlist, health endpoint, and built-in DI.
 - ASP.NET Identity password hashing, unique emails, password complexity, failed-login lockout, active-account check, and three seeded roles.
-- Administrator user creation/list/read/deactivation endpoints; no credential hashes are returned.
+- Administrator user creation/list/read/update/deactivation/reactivation and password reset endpoints; no credential hashes are returned.
 - Subject create/list/update/delete with creator checks and integrity protection.
-- Staff question bank list/read/create, four distinct options, difficulty, marks, and correct answer hidden from public API routes.
+- Staff question bank list/read/create/update/delete, four distinct options, difficulty, marks, safe integrity restrictions, and correct answer hidden from student APIs.
 - EF Core/Npgsql model for subjects, questions, exams, assignments, attempts, answers, results, and monitoring events.
 - Exam creation and publication with schedule, question, subject, mark, and student assignment validation.
 - Student attempt start/resume, server-calculated deadline, saved answers, manual submit, automatic expiry finalization, server-side MCQ evaluation, and result publication gating.
@@ -43,7 +43,7 @@ postman/        Safe sample API collection and environment
 
 ## Run locally
 
-Prerequisites: .NET 10 SDK, Node.js 20+ / npm, PostgreSQL 16+. Detailed instructions and environment examples are in [docs/HOW-TO-RUN.md](docs/HOW-TO-RUN.md). Backend secrets must be provided through environment variables or a local secret store. No real credentials belong in this repository.
+Prerequisites: .NET 10 SDK, Node.js 20+ / npm, PostgreSQL 16+. Detailed instructions and environment examples are in [docs/HOW-TO-RUN.md](docs/HOW-TO-RUN.md). Backend secrets must be provided through server-side environment variables. No real credentials belong in this repository.
 
 ```powershell
 dotnet restore backend/ExamSphere.Api.csproj
@@ -62,7 +62,7 @@ Swagger: `https://localhost:7138/swagger` in Development. API contracts currentl
 
 ## Data model
 
-The EF model covers identity, subjects, questions, examination plans/assignments, attempts, saved answers, results, and monitoring events. See [the ER diagram](docs/ER-DIAGRAM.md). An initial EF migration is not yet present; migration generation was blocked by Windows Application Control in this workspace, so no PostgreSQL schema migration has been verified.
+The EF model covers identity, subjects, questions, examination plans/assignments, attempts, saved answers, results, and monitoring events. See [the ER diagram](docs/ER-DIAGRAM.md). An `InitialCreate` EF migration is checked in and generated successfully. It has not yet been applied to a live PostgreSQL database.
 
 ## Postman
 
@@ -76,8 +76,8 @@ No screenshot is included yet. After running the frontend, capture the actual si
 
 - Backend build: verified successfully after dependency security updates.
 - Frontend build: verified with Vite.
-- Automated tests: token service unit tests compile, but test execution is blocked by Windows Application Control in this workspace.
-- PostgreSQL migration and integration: not verified.
+- Automated tests: 2 JWT token service unit tests pass; broader authorization, schedule, PostgreSQL integration, and browser workflow tests remain outstanding.
+- Initial EF migration generated; PostgreSQL application/integration: not verified.
 - CI: workflow configured for backend tests/build and frontend production build.
 
 ## GitHub
@@ -86,7 +86,7 @@ This workspace has no configured GitHub remote or authenticated GitHub CLI sessi
 
 ## Known limitations and next work
 
-Exam editing/deletion, full user/role/password update flows, dashboards and analytics, frontend authoring for staff, extensive automated integration/security tests, EF migration generation/application, complete Postman scenarios, and end-to-end PostgreSQL/browser verification remain incomplete. Do not deploy before database migration and full verification.
+Exam editing/deletion, dashboards and analytics, frontend authoring for staff, extensive automated integration/security tests, PostgreSQL migration application, complete Postman scenarios, and end-to-end PostgreSQL/browser verification remain incomplete. Do not deploy before database migration and full verification.
 
 ## Future improvements
 

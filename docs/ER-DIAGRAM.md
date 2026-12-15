@@ -1,6 +1,6 @@
 # Database schema
 
-This describes the EF Core entity model. **A generated migration has not yet been checked in**, because the Windows application-control policy blocked EF's design-time assembly load. Therefore this is the model intended for the first migration, not a claim that a database has been migrated.
+This describes the EF Core entity model and the checked-in `InitialCreate` EF Core migration. Migration generation was verified without a database connection; applying it to PostgreSQL has not yet been verified.
 
 ```mermaid
 erDiagram

@@ -40,4 +40,32 @@ public sealed class QuestionsController(IQuestionService questions) : Controller
         }
         catch (ArgumentException ex) { return BadRequest(new { error = ex.Message }); }
     }
+
+    [HttpPut("{id:guid}"), Authorize(Roles = "ADMINISTRATOR,EXAMINER")]
+    public async Task<IActionResult> Update(Guid id, CreateQuestionRequest request, CancellationToken ct)
+    {
+        if (!Enum.IsDefined(request.Difficulty)) return BadRequest(new { error = "Difficulty must be Easy, Medium, or Hard." });
+        var options = new[] { request.OptionA, request.OptionB, request.OptionC, request.OptionD }.Select(x => x.Trim()).ToArray();
+        if (options.Any(string.IsNullOrWhiteSpace) || options.Distinct(StringComparer.OrdinalIgnoreCase).Count() != 4) return BadRequest(new { error = "Exactly four nonempty, distinct options are required." });
+        try
+        {
+            var creatorId = User.IsInRole("ADMINISTRATOR") ? null : User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var item = await questions.UpdateAsync(id, request, creatorId, ct);
+            return item is null ? NotFound() : Ok(item);
+        }
+        catch (ArgumentException ex) { return BadRequest(new { error = ex.Message }); }
+        catch (InvalidOperationException ex) { return Conflict(new { error = ex.Message }); }
+    }
+
+    [HttpDelete("{id:guid}"), Authorize(Roles = "ADMINISTRATOR,EXAMINER")]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
+    {
+        try
+        {
+            var creatorId = User.IsInRole("ADMINISTRATOR") ? null : User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var result = await questions.DeleteAsync(id, creatorId, ct);
+            return result is null ? NotFound() : NoContent();
+        }
+        catch (InvalidOperationException ex) { return Conflict(new { error = ex.Message }); }
+    }
 }

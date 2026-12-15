@@ -1,5 +1,7 @@
 using ExamSphere.Api.DTOs;
+using ExamSphere.Api.Data;
 using ExamSphere.Api.Models;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -8,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace ExamSphere.Api.Controllers;
 
 [ApiController, Route("api/users"), Authorize(Roles = "ADMINISTRATOR")]
-public sealed class UsersController(UserManager<ApplicationUser> users) : ControllerBase
+public sealed class UsersController(UserManager<ApplicationUser> users, ExamSphereDbContext db) : ControllerBase
 {
     [HttpPost]
     public async Task<ActionResult<UserResponse>> Create(CreateUserRequest request)
@@ -67,7 +69,50 @@ public sealed class UsersController(UserManager<ApplicationUser> users) : Contro
         if (user is null) return NotFound();
         if (user.Id == User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value && !active) return BadRequest(new { error = "Administrators cannot deactivate their own account." });
         user.IsActive = active;
+        user.SecurityStamp = Guid.NewGuid().ToString("N");
         var result = await users.UpdateAsync(user);
         return result.Succeeded ? NoContent() : Problem("Unable to update account.", statusCode: 500);
+    }
+
+    [HttpPut("{id}")]
+    public async Task<IActionResult> Update(string id, UpdateUserRequest request, CancellationToken ct)
+    {
+        var role = request.Role.Trim().ToUpperInvariant();
+        if (role is not ("ADMINISTRATOR" or "EXAMINER" or "STUDENT")) return BadRequest(new { error = "Role must be ADMINISTRATOR, EXAMINER, or STUDENT." });
+        var user = await users.FindByIdAsync(id);
+        if (user is null) return NotFound();
+        if (user.Id == User.FindFirstValue(ClaimTypes.NameIdentifier) && !(await users.IsInRoleAsync(user, role))) return BadRequest(new { error = "Administrators cannot change their own role." });
+        var duplicate = await users.FindByEmailAsync(request.Email);
+        if (duplicate is not null && duplicate.Id != user.Id) return Conflict(new { error = "Email is already in use." });
+
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        user.DisplayName = request.DisplayName.Trim();
+        var emailResult = await users.SetEmailAsync(user, request.Email.Trim());
+        if (!emailResult.Succeeded) return ValidationProblem(string.Join("; ", emailResult.Errors.Select(e => e.Description)));
+        var nameResult = await users.SetUserNameAsync(user, request.Email.Trim());
+        if (!nameResult.Succeeded) return ValidationProblem(string.Join("; ", nameResult.Errors.Select(e => e.Description)));
+        user.SecurityStamp = Guid.NewGuid().ToString("N");
+        var updateResult = await users.UpdateAsync(user);
+        if (!updateResult.Succeeded) return ValidationProblem(string.Join("; ", updateResult.Errors.Select(e => e.Description)));
+        var oldRoles = await users.GetRolesAsync(user);
+        if (!oldRoles.Contains(role))
+        {
+            var remove = await users.RemoveFromRolesAsync(user, oldRoles);
+            if (!remove.Succeeded) return Problem("Unable to update role assignments.", statusCode: 500);
+            var add = await users.AddToRoleAsync(user, role);
+            if (!add.Succeeded) return Problem("Unable to assign requested role.", statusCode: 500);
+        }
+        await transaction.CommitAsync(ct);
+        return Ok(new UserResponse(user.Id, user.DisplayName, user.Email!, [role], user.IsActive));
+    }
+
+    [HttpPost("{id}/password-reset")]
+    public async Task<IActionResult> ResetPassword(string id, ResetPasswordRequest request)
+    {
+        var user = await users.FindByIdAsync(id);
+        if (user is null) return NotFound();
+        var resetToken = await users.GeneratePasswordResetTokenAsync(user);
+        var result = await users.ResetPasswordAsync(user, resetToken, request.NewPassword);
+        return result.Succeeded ? NoContent() : ValidationProblem(string.Join("; ", result.Errors.Select(e => e.Description)));
     }
 }

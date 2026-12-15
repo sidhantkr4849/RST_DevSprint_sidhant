@@ -10,6 +10,8 @@ public interface IQuestionService
     Task<QuestionResponse?> GetAsync(Guid id, string? creatorId, bool includeAnswer, CancellationToken ct);
     Task<IReadOnlyList<QuestionResponse>> SearchAsync(Guid? subjectId, Difficulty? difficulty, string? search, string? creatorId, int page, int pageSize, bool includeAnswer, CancellationToken ct);
     Task<QuestionResponse> CreateAsync(CreateQuestionRequest request, string creatorId, CancellationToken ct);
+    Task<QuestionResponse?> UpdateAsync(Guid id, CreateQuestionRequest request, string? creatorId, CancellationToken ct);
+    Task<bool?> DeleteAsync(Guid id, string? creatorId, CancellationToken ct);
 }
 
 public sealed class QuestionService(ExamSphereDbContext db) : IQuestionService
@@ -38,6 +40,26 @@ public sealed class QuestionService(ExamSphereDbContext db) : IQuestionService
         db.Questions.Add(q);
         await db.SaveChangesAsync(ct);
         return Map(q, true);
+    }
+
+    public async Task<QuestionResponse?> UpdateAsync(Guid id, CreateQuestionRequest request, string? creatorId, CancellationToken ct)
+    {
+        var q = await db.Questions.SingleOrDefaultAsync(x => x.Id == id && (creatorId == null || x.CreatedById == creatorId), ct);
+        if (q is null) return null;
+        if (await db.ExaminationQuestions.AnyAsync(x => x.QuestionId == id, ct)) throw new InvalidOperationException("A question used by an examination cannot be changed.");
+        if (!await db.Subjects.AnyAsync(x => x.Id == request.SubjectId, ct)) throw new ArgumentException("Subject does not exist.");
+        q.SubjectId = request.SubjectId; q.Text = request.Text.Trim(); q.OptionA = request.OptionA.Trim(); q.OptionB = request.OptionB.Trim();
+        q.OptionC = request.OptionC.Trim(); q.OptionD = request.OptionD.Trim(); q.CorrectOption = request.CorrectOption;
+        q.Difficulty = request.Difficulty; q.Marks = request.Marks; q.UpdatedAtUtc = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(ct); return Map(q, true);
+    }
+
+    public async Task<bool?> DeleteAsync(Guid id, string? creatorId, CancellationToken ct)
+    {
+        var q = await db.Questions.SingleOrDefaultAsync(x => x.Id == id && (creatorId == null || x.CreatedById == creatorId), ct);
+        if (q is null) return null;
+        if (await db.ExaminationQuestions.AnyAsync(x => x.QuestionId == id, ct)) throw new InvalidOperationException("A question used by an examination cannot be deleted.");
+        db.Questions.Remove(q); await db.SaveChangesAsync(ct); return true;
     }
 
     private static QuestionResponse Map(Question q, bool includeAnswer) => new(q.Id, q.SubjectId, q.Text, q.OptionA, q.OptionB, q.OptionC, q.OptionD, includeAnswer ? q.CorrectOption : null, q.Difficulty, q.Marks, q.CreatedById, q.CreatedAtUtc);
